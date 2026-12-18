@@ -44,6 +44,18 @@ work) and `CONTENT_MODEL.md` first.
   `decor-intro` (first load of a visit) flags; page titles come from `src/lib/title.ts`; the
   lightbox is `src/components/Lightbox.astro`; icons are in `public/`.
 
+- **Journal posts go through the Posts app** (`Posts.command`, `npm run posts`, code in
+  `tools/posts/`). To write a post with Paul: create `src/content/blog/<slug>/index.md` with
+  `draft: true` and a valid `category`, put the photos beside it (`sips -Z 2400 -s format jpeg
+  -s formatOptions 82 in.heic --out <dir>/name.jpg`), write real alt text, and he refines it in
+  the app. Run the app (or call `setPrivate(slug, true)` from `tools/posts/lib.mjs`) so the draft
+  is added to `.git/info/exclude` before any `git add -A`: drafts must never be pushed, as the
+  repo is public. Publish only when he says so, with the app's button or
+  `curl -X POST localhost:4300/api/posts/<slug>/publish`. Posts are committed straight to `main`
+  (one commit per post), not through a PR.
+- Started by an agent, `astro dev` runs as a background process (it detects the agent
+  environment). The Posts app strips those variables so its preview stays in the foreground.
+
 ## State when this was written (2026-11-08)
 
 Everything above is merged and live. Loose ends, none urgent:
