@@ -10,5 +10,7 @@
     "not_found_handling": "404-page",
     // /blog/post → /blog/post/, as before.
     "html_handling": "auto-trailing-slash"
-  }
+  },
+  // Lets Cloudflare build a preview of each pull request (`wrangler preview`).
+  "previews": {}
 }
