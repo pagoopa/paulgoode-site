@@ -178,6 +178,30 @@ if there isn't one). Add a `thumbnail` for the card image: a landscape 16:10 ima
 exported at 748 × 468, with a path relative to the post, like `thumbnail: ./cover.jpg`.
 Without one the card shows a grey box.
 
+## Writing posts with the Posts app
+
+The easy way to write, preview and publish journal posts, without touching Git.
+Double-click **`Posts.command`** in the site folder (or run `npm run posts`). It opens the
+editor at http://localhost:4300 and starts the site at http://localhost:4321 for the preview.
+Keep its Terminal window open while you work.
+
+- **+ New post** asks for a title and category, then makes a draft:
+  `src/content/blog/<post>/index.md` with `draft: true`, images beside it.
+- It saves as you type. The preview on the right is the real site, drafts included.
+- Drag or paste photos in. Big ones are resized to 2400 px and iPhone HEIC photos become JPEG.
+  Type what each picture shows in the highlighted `[ ]` words.
+  **Card** on an image makes `thumbnail.jpg`, the 16:10 journal card picture.
+- **Publish** commits only that post's folder to `main` and pushes it; Cloudflare rebuilds
+  paulgoode.com a minute or two later. Edits to a published post wait for **Update live site**.
+  **Unpublish** takes it off GitHub and back to your drafts.
+- **Drafts never reach GitHub** (the repo is public). The app lists each draft folder in
+  `.git/info/exclude`, a private ignore list on this computer only, so `git add -A` skips them.
+  A draft written by hand or by an agent is listed the next time the app runs.
+- The app won't save what would stop the site building (no date or category, untidy tags,
+  more than five tags), and won't publish until the warnings above the text are fixed.
+
+The code is in `tools/posts/` (`server.mjs`, `lib.mjs`, and the editor in `admin/`).
+
 ## Writing a post: what you can use
 
 Posts are Markdown, and these are all styled to match the Components / Prose board

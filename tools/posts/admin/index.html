@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Posts · paulgoode.com</title>
+  <link rel="stylesheet" href="admin.css" />
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <span>Posts</span>
+      <a class="view-site" id="view-site" href="http://localhost:4321/" target="_blank" title="Your site running on this computer, drafts included">View site ↗</a>
+    </div>
+    <button class="btn primary new-post" id="new-post">+ New post</button>
+
+    <h2>Drafts <span class="count" id="drafts-count"></span></h2>
+    <ul class="post-list" id="drafts-list"></ul>
+
+    <h2>Published <span class="count" id="posts-count"></span></h2>
+    <ul class="post-list" id="posts-list"></ul>
+
+    <div class="sync" id="sync"></div>
+  </aside>
+
+  <main class="workspace" id="workspace">
+    <div class="empty" id="empty">
+      <h1>Your journal</h1>
+      <p>Pick a post on the left, or start a new one.</p>
+      <p class="hint">Drafts stay on this computer. Nothing goes on paulgoode.com until you press <strong>Publish</strong>.</p>
+    </div>
+
+    <div class="editor-wrap" id="editor" hidden>
+      <div class="toolbar">
+        <span class="badge" id="badge"></span>
+        <span class="saved" id="saved"></span>
+        <div class="spacer"></div>
+        <button class="btn ghost" id="reveal" title="Open this post's folder in Finder">Open folder</button>
+        <button class="btn ghost" id="toggle-preview">Hide preview</button>
+        <a class="btn ghost" id="open-preview" target="_blank" title="Open the preview in its own tab">Preview ↗</a>
+        <div class="menu">
+          <button class="btn ghost" id="more" aria-haspopup="true" title="More">•••</button>
+          <div class="menu-items" id="more-items" hidden>
+            <button id="unpublish">Unpublish (back to drafts)</button>
+            <button id="trash" class="danger">Move draft to Trash</button>
+          </div>
+        </div>
+        <button class="btn primary" id="publish">Publish</button>
+      </div>
+
+      <div class="panes">
+        <div class="form">
+          <input class="title-input" id="f-title" placeholder="Title" autocomplete="off" />
+          <div class="row">
+            <label>Date
+              <span class="inline"><input type="date" id="f-date" /><button class="btn ghost small" id="date-today" type="button">Today</button></span>
+            </label>
+            <label>Category
+              <select id="f-category">
+                <option value="">Choose…</option>
+                <option value="art">Art</option>
+                <option value="design">Design</option>
+                <option value="spirit">Spirit</option>
+                <option value="life">Life</option>
+                <option value="studio">Studio</option>
+              </select>
+            </label>
+            <label class="grow">Tags <span class="help">— up to five, separated by commas</span>
+              <input id="f-tags" placeholder="e.g. ghost-boy, painting" autocomplete="off" />
+            </label>
+          </div>
+          <label>Summary <span class="help">— the text on the journal card and in link previews</span>
+            <textarea id="f-description" rows="2" placeholder="One or two sentences"></textarea>
+          </label>
+
+          <div class="problems" id="problems" hidden></div>
+
+          <div class="body-tools">
+            <button data-md="bold" title="Bold (⌘B)"><b>B</b></button>
+            <button data-md="italic" title="Italic (⌘I)"><i>I</i></button>
+            <button data-md="h2" title="Heading">Heading</button>
+            <button data-md="quote" title="Quote">Quote</button>
+            <button data-md="list" title="Bulleted list">List</button>
+            <button data-md="link" title="Link (⌘K)">Link</button>
+            <button data-md="image" title="Add images">Image</button>
+            <button data-md="gallery" title="Show the selected images side by side as a grid">Gallery</button>
+            <button data-md="video" title="Embed a YouTube or Vimeo video">Video</button>
+            <div class="spacer"></div>
+            <button data-md="help" title="Formatting help">?</button>
+          </div>
+          <div class="md-help" id="md-help" hidden>
+            <code>**bold**</code> <code>*italic*</code> <code>## Heading</code> <code>&gt; quote</code>
+            <code>- list item</code> <code>[text](https://link)</code> <code>---</code> line<br />
+            Images: <code>![What the picture shows](./photo.jpg)</code>. The words in brackets describe the picture for
+            people who can't see it. Every image opens larger when clicked.<br />
+            Gallery: select some images in the text and press <b>Gallery</b> to show them three across.<br />
+            Pull quote: <code>&lt;blockquote class="pull-quote"&gt;Big line&lt;cite&gt;Who&lt;/cite&gt;&lt;/blockquote&gt;</code>
+          </div>
+          <textarea class="body-input" id="f-body" placeholder="Write here. Drag photos in, or paste them."></textarea>
+
+          <div class="images">
+            <div class="images-head">
+              <h3>Images</h3>
+              <label class="btn ghost small">Add images<input type="file" id="file-input" accept="image/*,.heic,.heif" multiple hidden /></label>
+            </div>
+            <p class="help">Drag photos anywhere into the editor. Big photos are resized and iPhone photos converted.
+              <b>Card</b> makes the 16:10 picture for the journal card from that image.</p>
+            <div class="image-grid" id="image-grid"></div>
+          </div>
+        </div>
+
+        <div class="preview" id="preview-pane">
+          <div class="preview-wait" id="preview-wait">Starting the preview…</div>
+          <iframe id="preview" title="Preview"></iframe>
+        </div>
+      </div>
+    </div>
+
+    <div class="drop-overlay" id="drop-overlay" hidden>Drop images to add them to this post</div>
+  </main>
+
+  <dialog class="new-dialog" id="new-dialog">
+    <form method="dialog" id="new-form">
+      <h2>New post</h2>
+      <label>Title <input id="new-title" required autocomplete="off" placeholder="What's it called? You can change it later." /></label>
+      <label>Category
+        <select id="new-category" required>
+          <option value="">Choose…</option>
+          <option value="art">Art</option>
+          <option value="design">Design</option>
+          <option value="spirit">Spirit</option>
+          <option value="life">Life</option>
+          <option value="studio">Studio</option>
+        </select>
+      </label>
+      <div class="dialog-actions">
+        <button class="btn ghost" value="cancel" formnovalidate>Cancel</button>
+        <button class="btn primary" value="create">Start writing</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="admin.js"></script>
+</body>
+</html>
