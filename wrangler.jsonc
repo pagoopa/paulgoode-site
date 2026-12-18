@@ -1,0 +1,16 @@
+// How Cloudflare deploys paulgoode.com: upload the built static site (dist/) as is.
+// Without this file, `wrangler deploy` re-ran its automatic Astro setup on every
+// deploy, and a new @astrojs/cloudflare release broke that setup (Dec 2026).
+{
+  "name": "paulgoode-site",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // Unknown addresses get the site's own 404 page.
+    "not_found_handling": "404-page",
+    // /blog/post → /blog/post/, as before.
+    "html_handling": "auto-trailing-slash"
+  },
+  // Lets Cloudflare build a preview of each pull request (`wrangler preview`).
+  "previews": {}
+}

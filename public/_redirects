@@ -1,0 +1,4 @@
+# Permanent redirects, applied by Cloudflare before serving files.
+# The journal is the home page (also set in astro.config.mjs).
+/blog / 301
+/blog/ / 301
