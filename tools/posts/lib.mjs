@@ -6,6 +6,7 @@
 //
 // Drafts are kept off GitHub: the app lists each draft folder in .git/info/exclude,
 // a private ignore list that never leaves this computer, so no `git add` picks them up.
+// They reach Paul's other Macs through iCloud Drive instead (sync.mjs).
 
 import fs from "node:fs";
 import path from "node:path";
@@ -148,7 +149,7 @@ export function problems(post) {
 
 // ── Keeping drafts off GitHub ───────────────────────────────────────────────
 const excludeLine = (slug) => `/src/content/blog/${slug}/`;
-const MARK = "# Posts app: drafts kept on this computer only";
+const MARK = "# Posts app: drafts, kept off GitHub";
 
 function readExclude() {
   return fs.existsSync(EXCLUDE) ? fs.readFileSync(EXCLUDE, "utf8").split("\n") : [];
@@ -158,7 +159,7 @@ export function setPrivate(slug, isPrivate) {
   if (!fs.existsSync(path.dirname(EXCLUDE))) return;
   let lines = readExclude().filter((l) => l !== excludeLine(slug));
   if (isPrivate) {
-    if (!lines.includes(MARK)) lines.push(MARK);
+    if (!lines.some((l) => l.startsWith("# Posts app: drafts"))) lines.push(MARK);
     lines.push(excludeLine(slug));
   }
   fs.writeFileSync(EXCLUDE, lines.join("\n").replace(/\n*$/, "\n"));

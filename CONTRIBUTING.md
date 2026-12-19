@@ -197,10 +197,15 @@ Keep its Terminal window open while you work.
 - **Drafts never reach GitHub** (the repo is public). The app lists each draft folder in
   `.git/info/exclude`, a private ignore list on this computer only, so `git add -A` skips them.
   A draft written by hand or by an agent is listed the next time the app runs.
+- **Drafts are shared between Macs through iCloud Drive**, in `Paul Goode Drafts`, while the app is
+  open. Each Mac writes only to its own folder there, so don't edit those files by hand. If a draft
+  is edited on two Macs before they sync, the latest keeps its name and the other is kept as
+  "(other copy)". Publishing or trashing a draft removes it from the other Mac (to its Trash).
 - The app won't save what would stop the site building (no date or category, untidy tags,
   more than five tags), and won't publish until the warnings above the text are fixed.
 
-The code is in `tools/posts/` (`server.mjs`, `lib.mjs`, and the editor in `admin/`).
+The code is in `tools/posts/` (`server.mjs`, `lib.mjs`, `sync.mjs` for sharing drafts, and the
+editor in `admin/`). `npm run test:posts` tests the sharing.
 
 ## Writing a post: what you can use
 

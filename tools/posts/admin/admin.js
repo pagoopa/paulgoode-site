@@ -69,9 +69,20 @@ document.querySelector(".sidebar").addEventListener("click", (e) => {
   if (b) openPost(b.dataset.slug);
 });
 
+let draftChanges = null; // how many times drafts have arrived from another Mac
+function draftsNote(d) {
+  if (!d) return "";
+  if (!d.on) return `<span class="note">${esc(d.note || "")}</span>`;
+  return `<span class="note">${d.waiting ? "Getting drafts from iCloud…" : "Drafts are shared with your other Mac through iCloud Drive."}</span>`;
+}
+
 async function loadStatus() {
   const s = await call("GET", "/api/status").catch(() => null);
   const el = $("sync");
+  if (s?.drafts) {
+    if (draftChanges !== null && s.drafts.changes !== draftChanges) showArrivals();
+    draftChanges = s.drafts.changes;
+  }
   if (!s) return (el.innerHTML = `<span class="dot warn"></span>The Posts app has stopped. Double-click Posts.command to start it again.`);
   $("view-site").href = s.site + "/";
   const wasReady = siteReady;
@@ -99,7 +110,7 @@ async function loadStatus() {
     };
     return;
   }
-  el.innerHTML = `<span class="dot ok"></span>Connected to paulgoode.com<span class="note">Published posts go live a minute or two after you publish.</span>`;
+  el.innerHTML = `<span class="dot ok"></span>Connected to paulgoode.com<span class="note">Published posts go live a minute or two after you publish.</span>${draftsNote(s.drafts)}`;
 }
 
 // ── Opening and saving ─────────────────────────────────────────────────────
@@ -185,8 +196,19 @@ async function save() {
   if (!current || !dirty) return saving;
   dirty = false;
   const slug = current.slug;
-  saving = call("PUT", postUrl(slug), { meta: formMeta(), body: F.body.value })
-    .then((p) => {
+  saving = call("PUT", postUrl(slug), { meta: formMeta(), body: F.body.value, updated: current.updated })
+    .then(async (p) => {
+      if (p.copied) {
+        if (current?.slug === slug) {
+          const body = F.body.value;
+          current = p;
+          dirty = false;
+          await openPost(p.slug);
+          if (body !== p.body) { F.body.value = body; changed(); } // typed since
+        }
+        toast("This draft also changed on your other Mac. Both versions are in your drafts; you're in your own copy.", "", 12000);
+        return;
+      }
       if (current && current.slug === p.slug) {
         current = { ...p, meta: { ...p.meta } };
         $("saved").textContent = current.draft ? "Saved" : "Saved here — press Update live site to publish the change";
@@ -206,7 +228,7 @@ window.addEventListener("beforeunload", () => {
   if (dirty && current) {
     fetch(postUrl(current.slug), {
       method: "PUT", keepalive: true, headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ meta: formMeta(), body: F.body.value }),
+      body: JSON.stringify({ meta: formMeta(), body: F.body.value, updated: current.updated }),
     });
   }
 });
@@ -262,7 +284,7 @@ document.addEventListener("click", () => ($("more-items").hidden = true));
 
 $("unpublish").onclick = async () => {
   await flush();
-  if (!confirm(`Take “${F.title.value}” off paulgoode.com?\n\nIt goes back to your drafts on this computer; nothing is lost.`)) return;
+  if (!confirm(`Take “${F.title.value}” off paulgoode.com?\n\nIt goes back to your drafts; nothing is lost.`)) return;
   try {
     const r = await call("POST", postUrl(current.slug, "unpublish"));
     toast(r.pushed ? "Unpublished. It's back in your drafts." : r.note, r.pushed ? "ok" : "err", 8000);
@@ -275,7 +297,7 @@ $("unpublish").onclick = async () => {
 
 $("trash").onclick = async () => {
   await flush();
-  if (!confirm(`Move the draft “${F.title.value}” and its images to the Trash?\n\nYou can get it back from the Trash in Finder until you empty it.`)) return;
+  if (!confirm(`Move the draft “${F.title.value}” and its images to the Trash?\n\nIt leaves your other Mac too. You can get it back from the Trash in Finder until you empty it.`)) return;
   await call("POST", postUrl(current.slug, "trash"));
   current = null;
   $("editor").hidden = true;
@@ -501,7 +523,28 @@ document.addEventListener("keydown", (e) => {
   if (/^[a-z0-9-]+$/.test(slug)) openPost(slug).catch(() => history.replaceState(null, "", "#"));
   // Until the preview is up, check every two seconds.
   const wait = setInterval(() => (siteReady ? clearInterval(wait) : loadStatus()), 2000);
+  setInterval(loadStatus, 5000); // drafts arriving from the other Mac
 })();
+
+async function showArrivals() {
+  loadList();
+  if (!current || dirty) return;
+  if (saving) await saving;
+  const slug = current.slug;
+  const res = await fetch(postUrl(slug)).catch(() => null);
+  if (!res || dirty || current?.slug !== slug) return;
+  if (res.status === 404) {
+    current = null;
+    $("editor").hidden = true;
+    $("empty").hidden = false;
+    history.replaceState(null, "", "#");
+    return toast("This draft was published or trashed on your other Mac.", "", 8000);
+  }
+  if (res.ok && (await res.json()).updated !== current.updated && !dirty) {
+    await openPost(slug);
+    toast("Showing the latest version from your other Mac.");
+  }
+}
 
 // If the open post was changed outside the app (by Claude, say) and you have
 // no unsaved edits, show the new version.

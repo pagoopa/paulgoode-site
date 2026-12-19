@@ -4,7 +4,7 @@
 // It opens http://localhost:4300/ (the editor) and starts the site itself on
 // http://localhost:4321/ (npm run dev) for the live preview, which shows drafts.
 // Publishing commits only that post's folder to `main` and pushes it; Cloudflare
-// then rebuilds paulgoode.com.
+// then rebuilds paulgoode.com. Drafts are shared between Macs by sync.mjs.
 
 import http from "node:http";
 import fs from "node:fs";
@@ -16,6 +16,7 @@ import {
   ROOT, IMAGE_EXT, CATEGORIES, listPosts, readPost, writePost, postDir, uniqueSlug, slugify,
   problems, setPrivate, isTracked, protectDrafts, today,
 } from "./lib.mjs";
+import { sync, syncStatus, noteRemoved, makeWay, replaced, trashed } from "./sync.mjs";
 
 const run = promisify(execFile);
 const PORT = Number(process.env.POSTS_PORT) || 4300;
@@ -54,12 +55,23 @@ async function commitAndPush(slug, message) {
 
 async function push() {
   try {
+    await git("fetch", "origin", "main");
+    makeWay();
     await git("pull", "--rebase", "--autostash", "origin", "main");
     await git("push", "origin", "main");
     return { pushed: true };
   } catch (e) {
     return { pushed: false, note: `Saved on this computer, but sending it to GitHub failed:\n${errText(e)}\n\nUse "Send now" at the bottom left to try again.` };
   }
+}
+
+// ── Drafts, shared with Paul's other Macs ───────────────────────────────────
+const edited = new Map(); // slug → when it last changed in the app
+let working = 0; // requests that are changing files: wait for them
+
+function syncNow() {
+  if (working) return;
+  sync({ recent: (slug) => edited.get(slug) || 0 });
 }
 
 // ── The site's dev server, for the preview ─────────────────────────────────
@@ -213,7 +225,7 @@ async function api(req, res, parts, url) {
 
   if (route === "status" && m === "GET") {
     const g = await gitStatus().catch((e) => ({ error: errText(e) }));
-    return send(res, 200, { ...g, siteState, site: SITE, categories: CATEGORIES });
+    return send(res, 200, { ...g, siteState, site: SITE, categories: CATEGORIES, drafts: syncStatus() });
   }
   if (route === "push" && m === "POST") return send(res, 200, await push());
 
@@ -235,16 +247,33 @@ async function api(req, res, parts, url) {
   }
 
   const dir = postDir(slug);
+  // Trashed or published on another Mac while you were typing here: keep your version as a draft.
+  if (m === "PUT" && !fs.existsSync(dir) && fs.existsSync(trashed.get(slug) || "")) {
+    setPrivate(slug, true);
+    fs.renameSync(trashed.get(slug), dir);
+    trashed.delete(slug);
+  }
   const post = readPost(slug);
   if (!post) return send(res, 404, { error: "That post no longer exists." });
 
   if (!action && m === "GET") return send(res, 200, await withState(post));
 
   if (!action && m === "PUT") {
-    const { meta, body } = await json(req);
+    const { meta, body, updated } = await json(req);
+    edited.set(slug, Date.now());
+    // A newer version arrived from another Mac as you typed: keep both.
+    if (post.draft && updated && updated < (replaced.get(slug) || 0)) {
+      const copy = uniqueSlug(`${slug}-copy`);
+      setPrivate(copy, true);
+      fs.cpSync(dir, postDir(copy), { recursive: true });
+      writePost(copy, { ...safeMeta(meta, post.meta, dir), title: `${meta.title || post.meta.title} (other copy)` }, body, { draft: true });
+      return send(res, 200, { ...(await withState(readPost(copy))), copied: true });
+    }
     writePost(slug, safeMeta(meta, post.meta, dir), body);
     return send(res, 200, await withState(readPost(slug)));
   }
+
+  if (action === "images" || action === "card") edited.set(slug, Date.now());
 
   if (action === "images" && m === "POST") {
     const name = await saveImage(dir, url.searchParams.get("name") || "image.jpg", await readBody(req));
@@ -273,6 +302,7 @@ async function api(req, res, parts, url) {
     setPrivate(slug, false);
     try {
       const r = await commitAndPush(slug, `${wasDraft ? "Publish" : "Update"} post: ${post.meta.title}`);
+      if (wasDraft && r.pushed) noteRemoved(slug); // if it isn't on GitHub yet, the other Macs keep the draft
       return send(res, 200, { ...r, post: await withState(readPost(slug)) });
     } catch (e) {
       if (wasDraft) { writePost(slug, post.meta, post.body, { draft: true }); setPrivate(slug, true); }
@@ -304,6 +334,7 @@ async function api(req, res, parts, url) {
   if (action === "trash" && m === "POST" && post.draft && !isTracked(slug)) {
     fs.renameSync(dir, path.join(os.homedir(), ".Trash", `${slug} (post draft ${Date.now()})`));
     setPrivate(slug, false);
+    noteRemoved(slug);
     return send(res, 200, { trashed: true });
   }
 
@@ -320,7 +351,15 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   const p = url.pathname;
   try {
-    if (p.startsWith("/api/")) return await api(req, res, p.slice(5).split("/").filter(Boolean), url);
+    if (p.startsWith("/api/")) {
+      const changing = req.method !== "GET";
+      if (changing) working++;
+      try {
+        return await api(req, res, p.slice(5).split("/").filter(Boolean), url);
+      } finally {
+        if (changing) working--;
+      }
+    }
     const img = p.match(/^\/images\/([a-z0-9-]+)\/(.+)$/);
     if (img) return serveFile(res, safeJoin(postDir(img[1]), img[2]));
     return serveFile(res, safeJoin(ADMIN, p === "/" ? "index.html" : p.slice(1)));
@@ -341,6 +380,8 @@ server.on("error", async (e) => {
 
 server.listen(PORT, "127.0.0.1", () => {
   protectDrafts();
+  syncNow();
+  setInterval(syncNow, 4000);
   console.log(`\nPosts app: http://localhost:${PORT}/`);
   console.log(`Site preview: ${SITE}/ (starting…)`);
   console.log("Keep this window open while you work. Press Ctrl+C to stop.\n");
@@ -348,7 +389,7 @@ server.listen(PORT, "127.0.0.1", () => {
   startSite().then(() => console.log(`Site preview: ${siteState}`));
 });
 
-const stop = () => { if (siteProc) siteProc.kill("SIGTERM"); process.exit(0); };
+const stop = () => { syncNow(); if (siteProc) siteProc.kill("SIGTERM"); process.exit(0); };
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
 process.on("SIGHUP", stop);
