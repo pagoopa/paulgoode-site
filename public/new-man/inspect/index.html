@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>New Man: Inspect</title>
+<meta name="description" content="A mini game about looking inside, finding what doesn’t belong, and giving it to Jesus.">
+<!-- Reached by direct link only: not in the site's navigation, sitemap or search results. -->
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#5b2a52">
+<meta property="og:title" content="New Man: Inspect">
+<meta property="og:description" content="A mini game about looking inside and finding what doesn’t belong.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Nunito+Sans:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--desk:#5b2a52;--deep:#35152f;--ink:#fff6f3;--go:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--desk);color:var(--ink);font:17px/1.45 "Nunito Sans",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+header{display:flex;justify-content:space-between;align-items:flex-end;padding:14px 20px 8px;width:100%;max-width:900px;margin:auto;flex:none}
+header p{margin:0;font-size:15px;color:#ecd3e2}
+h1{margin:0;font:400 34px/1.05 Caprasimo,Georgia,serif}
+main{flex:1;position:relative;overflow:hidden;background:radial-gradient(ellipse 75% 60% at 50% 46%,#8a4a78,var(--desk))}
+main>*{position:absolute;left:0;top:0}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+:focus-visible{outline:3px solid var(--go);outline-offset:3px;border-radius:12px}
+svg{display:block;width:100%;height:100%;overflow:visible}
+
+.part{width:var(--ew);height:var(--eh);transform:translate(var(--ex),var(--ey));transition:transform .55s cubic-bezier(.5,0,.3,1)}
+.away .part{transform:translate(var(--ex),var(--drop))}
+.offstage .part{transform:translate(120vw,var(--ey)) rotate(12deg);transition:none}
+#back{z-index:1}#flap{z-index:5;perspective:900px;pointer-events:none}#front{z-index:4;pointer-events:none}
+#flap svg{transform-origin:50% 0;transition:transform .5s ease-in}
+#flap .seal{transition:opacity .15s}
+.open #flap{z-index:2}.open #flap svg{transform:rotateX(180deg)}.open .seal{opacity:0}
+#tap{z-index:6}.open #tap{visibility:hidden}
+#shade{z-index:1;pointer-events:none}
+#shade i{position:absolute;inset:14px -6px -12px 8px;border-radius:12px;background:#35152f;opacity:.45}
+
+.item{width:var(--s);height:var(--s);z-index:3;visibility:hidden;transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(var(--k,1));transition:transform .5s cubic-bezier(.3,1.25,.5,1),opacity .3s}
+.item svg{filter:drop-shadow(3px 5px 0 rgba(40,12,36,.38))}
+.open .item{visibility:visible}
+.out .item{z-index:7}
+.item.held{z-index:20}
+.item.ok{opacity:.38}
+.item.no svg{animation:no .4s}
+@keyframes no{20%,60%{transform:translateX(-7%)}40%,80%{transform:translateX(7%)}}
+#scrim{z-index:15;inset:0;width:100%;height:100%;background:var(--deep);opacity:0;pointer-events:none;transition:opacity .25s}
+.holding #scrim{opacity:.8;pointer-events:auto}
+
+footer{flex:none;background:var(--deep);padding:16px 20px max(16px,env(safe-area-inset-bottom));min-height:178px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}
+footer p{margin:0;max-width:34em;text-wrap:balance}
+footer strong{display:block;font:400 23px/1.15 Caprasimo,Georgia,serif;margin-bottom:3px}
+#acts{display:flex;gap:10px;width:100%;max-width:420px}
+#acts:empty{display:none}
+#acts button{flex:1;min-height:52px;padding:8px 14px;border-radius:14px;font-weight:700;background:#6d3a63}
+#acts .go{background:var(--go);color:#35152f;flex:1.4}
+#acts button:active{transform:translateY(2px)}
+#count{font-size:15px;color:#ecd3e2;min-height:44px;margin:0 0 -11px;padding:0 0 0 12px}
+#count::after{content:"";display:inline-block;width:7px;height:7px;margin:0 2px 3px 9px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#menu{width:min(100% - 40px,400px);padding:22px;border:0;border-radius:22px;background:var(--deep);color:var(--ink)}
+#menu::backdrop{background:rgba(30,8,26,.7)}
+#menu h2{margin:0 0 14px;font:400 26px/1.1 Caprasimo,Georgia,serif}
+#list button{display:block;width:100%;padding:13px 16px;margin-top:8px;border-radius:14px;background:#6d3a63;text-align:left}
+#list button[aria-current]{background:var(--go);color:#35152f}
+#list strong{display:block;font-size:17px}#list span{font-size:15px}
+#acts.stack{flex-direction:column;gap:7px}
+#acts.stack button{flex:none;min-height:46px;font-size:15px;line-height:1.25;text-wrap:balance}
+
+/* Round 2: the heart */
+#stage.heart{transition:background-color .5s;background:radial-gradient(ellipse 75% 60% at 50% 46%,#8a4a78,var(--desk))}
+#stage.inside{background:radial-gradient(ellipse 80% 65% at 50% 45%,#c04a5c,#7a1f40)}
+#locket{--w:min(78vw,400px,74vh - 180px);width:var(--w);aspect-ratio:10/9;left:50%;top:50%;transform:translate(-50%,-50%);perspective:900px;transition:transform .5s ease-in,opacity .45s .05s}
+#locket>*{position:absolute;inset:0;width:100%;height:100%}
+.door{transition:transform .8s cubic-bezier(.4,0,.3,1)}
+.door.l{clip-path:inset(0 50% 0 0);transform-origin:3% 50%}.door.r{clip-path:inset(0 0 0 50%);transform-origin:97% 50%}
+.unlocked .l{transform:rotateY(-112deg)}.unlocked .r{transform:rotateY(112deg)}
+#locket .clasp{width:26%;height:auto;inset:36% auto auto 37%;transition:opacity .2s}.unlocked .clasp{opacity:0}
+.inside #locket{transform:translate(-50%,-50%) scale(4);opacity:0;pointer-events:none}
+.moment{width:var(--s);height:var(--s);z-index:3;opacity:0;pointer-events:none;transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(var(--k,1));transition:transform .5s cubic-bezier(.3,1.25,.5,1),opacity .3s}
+.moment svg{filter:drop-shadow(3px 5px 0 rgba(50,8,28,.4))}
+.spread .moment{opacity:1;pointer-events:auto}
+.moment.stays::before{content:"";position:absolute;inset:-8%;border-radius:50%;background:radial-gradient(#ffe9a3aa,#ffe9a300 70%)}
+.moment.stays svg{position:relative}
+.moment.held{z-index:20}
+#veil{z-index:15;inset:0;background:#3d0c25;opacity:0;pointer-events:none;transition:opacity .25s}
+.listening #veil{opacity:.82;pointer-events:auto}
+main>#thought{z-index:25;left:50%;top:16px;width:min(100% - 40px,440px);margin:0;padding:14px 18px;border-radius:18px;background:#fff;color:#35152f;font-size:19px;font-weight:700;line-height:1.35;text-align:center;text-wrap:balance;transform:translate(-50%,-14px);opacity:0;pointer-events:none;transition:transform .25s,opacity .25s}
+main>#thought.on{transform:translate(-50%,0);opacity:1}
+#stage.healing{background:radial-gradient(ellipse 80% 65% at 50% 40%,#8b2c4c,#4d1230)}
+/* Round 3: the closet */
+#locket.wardrobe{--w:min(64vw,300px,62vh - 190px);aspect-ratio:300/360}
+#stage.closet.inside{background:radial-gradient(ellipse 80% 65% at 50% 45%,#2a7f8a,#124350)}
+#stage.closet.spread::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(transparent 0 var(--rail-y),#e9c08f var(--rail-y) calc(var(--rail-y) + 6px),transparent calc(var(--rail-y) + 6px) var(--rail))}
+#stage.closet.healing{background:radial-gradient(ellipse 80% 65% at 50% 40%,#1d6470,#0d333d)}
+#stage.mirror #scene{padding-bottom:10px}
+#stage.closet.clothed{background:radial-gradient(ellipse 85% 70% at 50% 40%,#ffd98a,#e08a4a)}
+.gift{opacity:0;transform-box:fill-box;transform-origin:center;transform:translateY(-30px);transition:transform .6s cubic-bezier(.3,1.3,.5,1),opacity .4s}
+.gift.on{opacity:1;transform:none}
+#glow{opacity:0;transition:opacity 1s}.clothed #glow{opacity:.8}
+#stage.heart.mirror+footer{min-height:268px}
+/* Round 4: the disguise */
+#locket.handset{--w:min(48vw,210px,40vh - 122px);aspect-ratio:200/360}
+.shutter{transition:transform .7s cubic-bezier(.5,0,.3,1),opacity .3s .4s}.unlocked .shutter{transform:translateY(-70%);opacity:0}
+#stage.phone.inside{background:radial-gradient(ellipse 80% 65% at 50% 45%,#5a68c0,#2b3479)}
+#drafts{inset:0;overflow-y:auto;padding:12px max(16px,50% - 300px);display:none;touch-action:pan-y;scrollbar-width:thin}
+.listed #drafts{display:block}
+.draft{position:relative;display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;padding:11px 14px;border-radius:18px;background:#fff;color:#2a1b30;line-height:1.3}
+#drafts .draft{margin-bottom:9px;padding-right:44px}
+.draft small{display:block;font-size:14px;color:#6b5b73;margin-bottom:1px}.words{flex:1}
+.face{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:18px}
+.sent,.stopped{background:#c3c8ec;cursor:default}
+.mark{display:none;position:absolute;right:14px;top:50%;width:22px;height:22px;margin-top:-11px}
+.sent .mark,.stopped .mark{display:block}
+.sent .mark::before{content:"";position:absolute;left:7px;top:0;width:8px;height:15px;border:solid #2c7a52;border-width:0 4px 4px 0;transform:rotate(42deg)}
+.stopped .mark::before,.stopped .mark::after{content:"";position:absolute;left:0;top:9px;width:22px;height:4px;background:#b3203a;transform:rotate(45deg)}.stopped .mark::after{transform:rotate(-45deg)}
+#card{z-index:20;inset:0;padding:14px max(20px,50% - 230px);display:flex;flex-direction:column;justify-content:center;gap:9px;pointer-events:none;opacity:0}
+.reading #card,.chain #card,.naming #card{opacity:1;pointer-events:auto}
+.reading #veil{opacity:.82;pointer-events:auto}
+.phone #veil{background:#181d4a}
+.big{font-size:19px;padding:16px 18px}
+.reading .big{border-radius:18px 18px 0 0}
+.under{position:relative;margin-top:-9px;min-height:104px;display:grid;align-items:center;border-radius:0 0 18px 18px;background:#15102a;overflow:hidden;cursor:ew-resize;touch-action:none;--seen:.1}
+.under::before{content:"";position:absolute;inset:0;background:#ffe27a;transform-origin:0 50%;transform:scaleX(var(--seen));transition:transform .7s}
+.under p{position:relative;margin:0;padding:14px 22px;color:#2a1b30;font-weight:700;font-size:19px;line-height:1.3;text-align:center;text-wrap:balance;clip-path:inset(0 calc(100% - var(--seen)*100%) 0 0);transition:clip-path .7s}
+.lamp{position:absolute;top:50%;left:calc(var(--seen)*100%);width:58px;height:58px;margin:-29px 0 0 -29px;transition:left .7s,opacity .3s .5s}
+.sliding,.sliding::before,.sliding *{transition:none!important}.lit-up .lamp{opacity:0}
+#stage.phone.chain{background:color-mix(in srgb,#c2401c calc(var(--heat)*100%),#3a4596)}
+.hop{animation:hop .35s}@keyframes hop{from{transform:translateY(16px);opacity:0}}
+.fire{align-self:center;width:var(--f);height:var(--f)}
+.home{background:#2a1b30;color:#fff}.home small{color:#d3c4da}
+.masked{flex-wrap:wrap;transition:transform .35s,opacity .35s;touch-action:pan-y}
+.mask{position:absolute;left:8px;top:6px;width:50px;height:50px}
+.masked em{flex-basis:100%;margin:-4px 0 0 50px;font-style:normal;font-weight:700;font-size:15px;color:#b3203a}
+.compose{animation:hop .35s}.reply{animation:hop .35s;background:#dfe9ff}
+@media(max-height:660px){.chain .draft,.naming .masked{font-size:15px;line-height:1.25;padding:7px 12px}.chain .draft small,.naming .draft small{font-size:13px}#card{gap:7px;padding-block:8px}.masked em{font-size:14px}.naming .big{font-size:17px;padding:12px 16px}}
+#stage.phone.prayed{background:radial-gradient(ellipse 85% 70% at 50% 40%,#ffd98a,#e08a4a)}
+#stage.filled{background:radial-gradient(ellipse 85% 70% at 50% 30%,#ffb27a,#c9485a)}
+#scene{inset:0;z-index:5;padding:78px 0 6px;touch-action:none}
+.root{cursor:pointer;outline-offset:-4px;transition:transform .8s ease-in,opacity .7s .1s}
+.root .hit{fill:none;stroke:transparent;stroke-width:44}
+.knot{fill:#3a1230;stroke:#6b3a5c;stroke-width:4;transition:fill .2s}
+.root.seen .knot{fill:#a02c50;stroke:#ff9a96}
+.cutting .root{cursor:crosshair}
+.root.cut{transform:translateY(190px);opacity:0;pointer-events:none}
+#place,#light,#tree{opacity:0}
+#light{transition:opacity 1.2s;pointer-events:none}.lit #light{opacity:.8}
+.lit #place{opacity:1}
+#stage.heart+footer{min-height:204px}
+.grab #thing{cursor:grab}
+.flip,.lift,#thing{transform-box:fill-box;transform-origin:center}
+.flip{transition:transform .22s}.flip.edge{transform:scaleX(0)}
+.behind{display:none}.turned .behind{display:block}.turned .front{display:none}
+.lift{transition:transform .3s}.lift.dragging{transition:none}
+#thing{transition:transform 1.8s ease-in,opacity 1.5s .3s}
+#thing.gone{transform:translateY(-420px) scale(.4);opacity:0;pointer-events:none}
+#tree{transform-box:view-box;transform-origin:180px 238px;transform:scale(.05);transition:transform 1.4s cubic-bezier(.3,1.1,.5,1),opacity .3s}
+.filled #tree{opacity:1;transform:translateY(150px) scale(1.3)}
+#place{transition:opacity .4s}.filled #place{transform:translateY(150px) scale(1);transition:none}.filled #place ellipse{fill:#7a3324}
+.fruit{transform-box:fill-box;transform-origin:50% 0;transform:scale(0)}
+.filled .fruit{transform:none;transition:transform .4s cubic-bezier(.3,1.6,.5,1) var(--d)}
+@media(max-height:640px){#scene{padding-top:66px}main>#thought{font-size:16px;top:8px;padding:9px 14px}}
+@media(max-height:560px){h1{font-size:24px}footer{min-height:118px;padding-block:10px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header><div><p>New Man</p><h1>Inspect</h1></div><button id="count" aria-haspopup="dialog"></button></header>
+<main id="stage"></main>
+<footer><p id="msg" aria-live="polite"></p><div id="acts"></div></footer>
+
+<dialog id="menu"><h2>Rounds</h2><div id="list"></div></dialog>
+
+<script src="content.js"></script>
+<script src="heart.js"></script>
+<script src="closet.js"></script>
+<script src="disguise.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const stage = $('stage'), msg = $('msg'), acts = $('acts');
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+const wait = ms => new Promise(r => setTimeout(r, calm.matches ? 0 : ms));
+const svg = (art, box = '0 0 100 100') => `<svg viewBox="${box}" aria-hidden="true">${art}</svg>`;
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+// The saved part of the game: which round, which odd item each round has, wrong picks per round.
+let game, phase, held, items = [], run = 0;
+const fresh = last => ({ round: 0, misses: SCENES.map(() => 0),
+  picks: SCENES.map((s, i) => last ? (last.picks[i] + 1) % s.odd.length : Math.random() * s.odd.length | 0) });
+
+function say(title, text, buttons = [], stacked) {
+  acts.className = stacked ? 'stack' : '';
+  msg.innerHTML = (title ? `<strong>${title}</strong>` : '') + text;
+  acts.replaceChildren(...buttons.map(([label, fn, go]) => {
+    const b = document.createElement('button');
+    b.textContent = label; b.onclick = fn; if (go) b.className = 'go';
+    return b;
+  }));
+}
+
+const place = (el, x, y, r, k = 1) => {
+  el.style.setProperty('--x', x + 'px'); el.style.setProperty('--y', y + 'px');
+  el.style.setProperty('--r', r + 'deg'); el.style.setProperty('--k', k);
+};
+
+// Works out where everything goes for the current stage size and phase.
+function layout() {
+  const W = stage.clientWidth, H = stage.clientHeight;
+  const ew = Math.min(W * .84, 460, H * .95), eh = ew * 2 / 3, ex = (W - ew) / 2, ey = Math.min(H * .56 - eh * .35, H - eh - 24);
+  for (const [k, v] of Object.entries({ ew, eh, ex, ey, drop: H - 34 })) stage.style.setProperty('--' + k, v + 'px');
+  const n = items.length, area = Math.min(W, 860), left = (W - area) / 2, tall = H - (phase === 'end' ? 0 : 40);
+  const cols = area > tall * 1.15 ? 3 : 2, rows = Math.ceil(n / cols), cw = area / cols, ch = tall / rows;
+  const s = Math.min(cw * .8, ch * .86, 210);
+  stage.style.setProperty('--s', s + 'px');
+  items.forEach((it, i) => {
+    const row = i / cols | 0, inRow = Math.min(cols, n - row * cols);
+    if (it === held) place(it.el, (W - s) / 2, (H - s) / 2, 0, Math.min(W * .78, H * .8, 400) / s);
+    else if (phase === 'closed') place(it.el, (W - s) / 2 + (i - 2.5) * ew * .07, ey + eh * .5 - s / 2, it.r, .45);
+    else if (phase === 'peek') place(it.el, (W - s) / 2 + (i - 2.5) * ew * .12, ey - s * .28, it.r, .6);
+    else place(it.el, left + (area - inRow * cw) / 2 + (i % cols + .5) * cw - s / 2 + it.dx * (cw - s), (row + .5) * ch - s / 2 + it.dy * (ch - s), it.r);
+  });
+}
+
+function addItem(id, i) {
+  const el = document.createElement('button');
+  el.className = 'item'; el.setAttribute('aria-label', ITEMS[id].name); el.innerHTML = svg(ITEMS[id].art);
+  const it = { id, el, r: (i % 2 ? 1 : -1) * (4 + Math.random() * 10), dx: (Math.random() - .5) * .5, dy: (Math.random() - .5) * .5 };
+  el.onclick = () => pickUp(it);
+  stage.append(el);
+  return it;
+}
+
+async function startRound() {
+  const me = ++run, scene = SCENES[game.round], box = CONTAINERS[scene.opens], c = scene.colors;
+  const part = (id, art) => `<div class="part" id="${id}">${art ? svg(art(c), '0 0 300 200') : '<i></i>'}</div>`;
+  phase = 'closed'; held = null;
+  stage.className = me > 1 ? 'offstage' : ''; // the first envelope is already on the desk
+  stage.innerHTML = part('shade') + part('back', box.back) + part('front', box.front) + part('flap', box.flap)
+    + `<button class="part" id="tap" aria-label="Open the ${box.name}"></button><div id="scrim"></div>`;
+  $('tap').onclick = open; $('scrim').onclick = putBack;
+  items = shuffle([...scene.items, scene.odd[game.picks[game.round]][0]]).map(addItem);
+  layout();
+  $('count').textContent = `${box.name[0].toUpperCase() + box.name.slice(1)} ${game.round + 1} of ${SCENES.length}`;
+  say('', `Something in this ${box.name} should not be there. Tap to open it.`);
+  await wait(40);
+  if (me === run) { stage.offsetWidth; stage.className = ''; }
+}
+
+async function open() {
+  if (phase !== 'closed') return;
+  const me = run;
+  phase = 'opening';
+  stage.classList.add('open'); say('', 'Let’s see what’s inside.');
+  await wait(480); if (me !== run) return;
+  phase = 'peek'; layout();
+  await wait(520); if (me !== run) return;
+  phase = 'look'; stage.classList.add('out', 'away'); layout();
+  items[0].el.focus({ preventScroll: true });
+  prompt();
+}
+
+const prompt = () => say('What doesn’t belong?', 'Tap anything to pick it up.');
+
+function pickUp(it) {
+  if (phase !== 'look' || held || it.ok) return;
+  held = it; it.el.classList.add('held'); stage.classList.add('holding'); layout();
+  say(ITEMS[it.id].name, '', [['Put it back', putBack], ['Doesn’t belong', accuse, true]]);
+}
+
+function drop() {
+  const it = held;
+  held = null; stage.classList.remove('holding'); layout();
+  const me = run;
+  wait(400).then(() => { if (me === run && held !== it) it.el.classList.remove('held'); });
+  return it;
+}
+
+function putBack() {
+  if (phase !== 'look' || !held) return;
+  drop().el.focus({ preventScroll: true }); prompt();
+}
+
+async function accuse() {
+  if (phase !== 'look' || !held) return;
+  const [oddId, why] = SCENES[game.round].odd[game.picks[game.round]], me = run, it = held;
+  if (it.id === oddId) {
+    phase = 'found';
+    const last = game.round === SCENES.length - 1;
+    say('You found it', why, [[last ? 'See how you did' : 'Next envelope', next, true]]);
+    acts.firstChild.focus({ preventScroll: true });
+    return;
+  }
+  game.misses[game.round]++;
+  phase = 'wrong'; it.ok = true; it.el.classList.add('no');
+  say('That one belongs', 'Keep looking.');
+  await wait(650); if (me !== run) return;
+  phase = 'look'; it.el.classList.add('ok'); it.el.disabled = true; drop();
+}
+
+function next() {
+  if (phase !== 'found') return;
+  game.round++;
+  game.round < SCENES.length ? startRound() : finish();
+}
+
+function finish() {
+  run++; phase = 'end'; held = null;
+  const first = game.misses.filter(m => !m).length, all = SCENES.length;
+  stage.className = 'open out'; stage.innerHTML = '';
+  items = SCENES.map((s, i) => addItem(s.odd[game.picks[i]][0], i));
+  items.forEach(it => { it.el.disabled = true; it.el.style.cursor = 'default'; });
+  layout();
+  $('count').textContent = 'All inspected';
+  say(first === all ? 'Nothing gets past you' : `${first} of ${all} on the first try`, 'These are the things that didn’t belong.', [['Play again', () => go('envelopes')], ['Round 2', () => go('heart'), true]]);
+  // The larger game can listen for this to know Inspect is over.
+  window.dispatchEvent(new CustomEvent('inspect:complete', { detail: { rounds: all, firstTry: first, misses: [...game.misses] } }));
+}
+
+// Later rounds live in their own files. Each start function returns one that stops it.
+const LATER = { heart: startHeart, closet: startCloset, disguise: startDisguise };
+const ROUNDS = [['envelopes', 'Round 1: Envelopes', 'See what doesn’t belong'], ['heart', 'Round 2: The heart', 'Envy, and letting it go'], ['closet', 'Round 3: The closet', 'Greed, lust, and what’s true instead'], ['disguise', 'Round 4: The disguise', 'Gossip that sounds kind']];
+let stop = null;
+function go(where) {
+  stop?.(); stop = null; $('menu').close();
+  if (!LATER[where]) { game = fresh(game); return startRound(); }
+  run++; phase = where; held = null; items = []; game.at = where; delete game.heart;
+  stop = LATER[where]({ stage, say, wait, svg, shuffle, go, menu, count: t => $('count').textContent = t });
+}
+function menu() {
+  $('list').innerHTML = ROUNDS.map(([id, name, about]) => `<button data-go="${id}" ${id === (game.at || 'envelopes') ? 'aria-current="true"' : ''}><strong>${name}</strong><span>${about}</span></button>`).join('');
+  $('menu').showModal();
+}
+$('count').onclick = menu;
+$('menu').onclick = e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); else if (e.target === $('menu')) $('menu').close(); };
+
+addEventListener('keydown', e => { if (e.key === 'Escape') putBack(); });
+const sizer = new ResizeObserver(layout);
+
+function boot(saved) {
+  const ok = saved?.picks?.length === SCENES.length && saved.picks.every((p, i) => SCENES[i].odd[p]);
+  game = ok ? saved : fresh();
+  const at = [location.hash.slice(1), game.at, game.heart && 'heart'].find(k => LATER[k]);
+  if (at) go(at);
+  else game.round < SCENES.length ? startRound() : finish();
+  sizer.observe(stage);
+}
+boot();
+}
+</script>
+</body>
+</html>
